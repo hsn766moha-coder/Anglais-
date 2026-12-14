@@ -1,0 +1,272 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-carbon: #151515;
+  --color-ink: #151515;
+  --color-paper: #f8f7f4;
+  --color-chalk: #ffffff;
+  --color-stone: #efede8;
+  --color-line: #e4e1da;
+  --color-mute: #6b6965;
+  --color-soft: #9a9792;
+  --color-cyan: #00a8df;
+  --color-magenta: #de2682;
+  --color-jaune: #f4d525;
+  --font-sans: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  --demobar-h: 48px;
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--demobar-h) + 80px);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-carbon);
+  font-family: var(--font-sans);
+  font-feature-settings: 'ss01', 'cv11';
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-jaune);
+  color: var(--color-carbon);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-cyan);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@layer components {
+/* Typographie */
+.display {
+  font-weight: 640;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  font-size: clamp(2.9rem, 7.4vw, 6.9rem);
+}
+.h1 {
+  font-weight: 640;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-size: clamp(2.4rem, 5.2vw, 4.6rem);
+}
+.h2 {
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  font-size: clamp(1.9rem, 3.6vw, 3.1rem);
+}
+.h3 {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  font-size: clamp(1.2rem, 1.7vw, 1.45rem);
+}
+.lead {
+  font-size: clamp(1.05rem, 1.35vw, 1.24rem);
+  line-height: 1.6;
+  color: #3d3c39;
+}
+.prose-fb p + p {
+  margin-top: 1em;
+}
+
+/* Boutons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  height: 3rem;
+  padding: 0 1.4rem;
+  border-radius: 999px;
+  font-weight: 650;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.2s var(--ease-out-soft),
+    box-shadow 0.2s;
+  white-space: nowrap;
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.btn-dark {
+  background: var(--color-carbon);
+  color: #fff;
+}
+.btn-dark:hover {
+  background: #2c2c2c;
+}
+.btn-light {
+  background: #fff;
+  color: var(--color-carbon);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+.btn-light:hover {
+  box-shadow: inset 0 0 0 1px var(--color-carbon);
+}
+.btn-ghost {
+  color: var(--color-carbon);
+  padding: 0 0.4rem;
+  height: auto;
+  border-radius: 4px;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  text-decoration-thickness: 1px;
+}
+.btn-ghost:hover {
+  text-decoration-thickness: 2px;
+}
+.btn-sm {
+  height: 2.4rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+}
+.btn[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* Champs */
+.field {
+  width: 100%;
+  height: 3rem;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--color-line);
+  padding: 0 1rem;
+  font-size: 0.95rem;
+  transition: border-color 0.2s;
+}
+textarea.field {
+  height: auto;
+  padding: 0.8rem 1rem;
+  line-height: 1.5;
+}
+.field:focus {
+  outline: none;
+  border-color: var(--color-carbon);
+}
+.label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.45rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.4rem;
+  padding: 0 1rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  transition: all 0.18s;
+}
+.chip:hover {
+  box-shadow: inset 0 0 0 1px #b9b6af;
+}
+.chip[aria-pressed='true'],
+.chip[data-active='true'] {
+  background: var(--color-carbon);
+  color: #fff;
+  box-shadow: none;
+}
+
+/* Marque CMY : le motif signature (fils cyan, magenta, jaune du logo) */
+.cmy {
+  display: inline-flex;
+  gap: 3px;
+}
+.cmy i {
+  display: block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+.cmy i:nth-child(1) {
+  background: var(--color-cyan);
+}
+.cmy i:nth-child(2) {
+  background: var(--color-magenta);
+}
+.cmy i:nth-child(3) {
+  background: var(--color-jaune);
+}
+
+.thread {
+  background-image: linear-gradient(90deg, var(--color-cyan) 0 33.3%, var(--color-magenta) 33.3% 66.6%, var(--color-jaune) 66.6%);
+}
+
+.container-fb {
+  width: 100%;
+  max-width: 1360px;
+  margin-inline: auto;
+  padding-inline: clamp(1.1rem, 3.5vw, 2.5rem);
+}
+
+.hide-scrollbar {
+  scrollbar-width: none;
+}
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.mockup svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Note de démonstration : contenu à valider */
+.demo-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #7a6a00;
+  background: #fbf3c4;
+  border-radius: 999px;
+  padding: 0.18rem 0.6rem;
+}
+.display-hero {
+  font-size: clamp(2.15rem, 4.6vw, 5.4rem);
+}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}

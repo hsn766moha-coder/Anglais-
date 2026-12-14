@@ -1,0 +1,3 @@
+# Maquette de démonstration : ne pas indexer (le site officiel reste flocagebroderiepublicite.fr)
+User-agent: *
+Disallow: /
