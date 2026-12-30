@@ -15,7 +15,7 @@ let actuelle = -1;
 const rangee = $('#nuancier'), stage = $('.stage'), img = $('#piece'), cv = $('#mur'), ctx = cv.getContext('2d');
 const rouleau = $('#roller'), titre = $('.hero-title');
 const masques = {}, mobile = matchMedia('(max-width:899px)');
-let W = 0, H = 0, map = null, dessous = null, anim = 0;
+let W = 0, H = 0, map = null, dessous = null;
 
 const masque = () => {
   const src = mobile.matches ? '/img/piece-mur-m.webp' : '/img/piece-mur.webp';
@@ -28,47 +28,94 @@ function mesurer() {
   const ratio = mobile.matches ? 840 / 1058 : 2000 / 1335;
   const w = Math.max(W, H * ratio), h = w / ratio, px = mobile.matches ? .09 : 0, py = mobile.matches ? .5 : .45;
   map = { x: (W - w) * px, y: (H - h) * py, w, h };
-  titre.style.setProperty('--wall', Math.round(map.y + h * (mobile.matches ? .262 : .285)) + 'px');
+  $('.hero').style.setProperty('--wall', Math.round(map.y + h * (mobile.matches ? .245 : .285)) + 'px');
 }
-function peindre(m, fond, couleur, p, n) {
+/* hauteur de mur à peindre dans chaque bande, lue dans le détourage */
+function bandes(m, n) {
+  const c = document.createElement('canvas'), w = c.width = 240, h = c.height = Math.max(1, Math.round(240 * H / W));
+  const x = c.getContext('2d', { willReadFrequently: true }), e = w / W;
+  x.drawImage(m, map.x * e, map.y * e, map.w * e, map.h * e);
+  const d = x.getImageData(0, 0, w, h).data, res = [];
+  for (let i = 0; i < n; i++) {
+    let y0 = h, y1 = 0;
+    for (let px = Math.floor(i * w / n); px < Math.floor((i + 1) * w / n); px++)
+      for (let y = 0; y < h; y++) if (d[(y * w + px) * 4 + 3] > 100) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (y1 <= y0) { y0 = 0; y1 = 1; }
+    res.push([Math.max(0, y0 / e - 8), Math.min(H, y1 / e + 8)]);
+  }
+  /* durée d'une bande proportionnelle à sa hauteur */
+  const poids = res.map(([p, q]) => q - p + H * .12), total = poids.reduce((s, v) => s + v, 0);
+  let t = 0;
+  return res.map(([p, q], i) => { const o = { haut: p, bas: q, t0: t / total }; t += poids[i]; o.t1 = t / total; return o; });
+}
+/* une image de l'animation : l'ancienne couleur dessous, les bandes neuves dessus */
+function peindre(m, fond, couleur, p, bs) {
+  const n = bs.length, lw = W / n, zones = [];
+  let pos = null;
+  bs.forEach((b, i) => {
+    if (p <= b.t0 && p < 1) return;
+    const u = (p - b.t0) / (b.t1 - b.t0), k = p >= 1 ? 1 : Math.min(1, u / .86), g = Math.max(0, Math.min(1, (u - .86) / .14));
+    const l = (b.bas - b.haut) * k, desc = i % 2 === 0, suiv = bs[i + 1];
+    zones.push({ x: i * lw, y: k >= 1 || desc ? 0 : b.bas - l, w: lw, h: k >= 1 ? H : desc ? b.haut + l : H - b.bas + l });
+    const y = desc ? b.haut + l : b.bas - l, cible = suiv ? (desc ? suiv.bas : suiv.haut) : y;
+    pos = { x: (i + (suiv ? g : 0)) * lw, y: y + (cible - y) * g };
+  });
   ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H);
   if (fond) { ctx.fillStyle = fond; ctx.fillRect(0, 0, W, H); }
-  const lw = W / n, bas = Math.min(H, map.y + map.h * .95), t = Math.min(p, 1) * n;
   ctx.fillStyle = couleur;
-  let pos = null;
-  for (let i = 0; i < n; i++) {
-    const k = Math.max(0, Math.min(1, (t - i) / .86)); if (!k) break;
-    const haut = k * bas, desc = i % 2 === 0;
-    ctx.fillRect(i * lw - 1, desc ? 0 : bas - haut, lw + 5, haut);
-    const g = Math.max(0, (t - i - .86) / .14);
-    pos = { x: (i + Math.min(g, 1)) * lw, y: desc ? haut : bas - haut };
-  }
-  if (p >= 1) ctx.fillRect(0, 0, W, H);
+  zones.forEach(z => ctx.fillRect(Math.floor(z.x), z.y, Math.ceil(z.w) + 1, z.h));
   ctx.globalCompositeOperation = 'destination-in';
   ctx.drawImage(m, map.x, map.y, map.w, map.h);
-  return pos;
+  return { pos, zones };
 }
-async function appliquer(i, duree) {
-  const [nom, c, on] = TEINTES[i], avant = dessous;
+/* le titre change de couleur exactement là où la peinture passe */
+const neuf = titre.cloneNode(true);
+neuf.setAttribute('aria-hidden', 'true'); neuf.classList.add('neuf');
+const faux = document.createElement('div');
+faux.className = 'h1'; faux.innerHTML = $('h1', neuf).innerHTML; $('h1', neuf).replaceWith(faux);
+titre.after(neuf);
+const decouper = zones => {
+  const x = titre.offsetLeft, y = titre.offsetTop;
+  neuf.style.clipPath = `path('${zones.map(z => `M${z.x - x} ${z.y - y}h${z.w + 1}v${z.h}h${-z.w - 1}z`).join('') || 'M0 0h0'}')`;
+};
+const finir = (m, c, on) => {
+  peindre(m, null, c, 1, [{ haut: 0, bas: H, t0: 0, t1: 1 }]);
+  titre.style.color = on; neuf.style.visibility = 'hidden'; rouleau.classList.remove('on'); dessous = c;
+};
+let enCours = null, suivante = null;
+function choisir(i) {
+  const [nom, c, on] = TEINTES[i];
   actuelle = i;
   $$('.chip').forEach((b, k) => b.setAttribute('aria-pressed', k === i));
   root.style.setProperty('--paint', c); root.style.setProperty('--on', on);
   $('#couleur').value = nom; $('#choix-nom').textContent = nom;
-  const jeton = ++anim;
-  let m; try { m = await masque(); } catch { return; }
-  if (jeton !== anim) return;
-  const n = mobile.matches ? 4 : 6;
-  dessous = c;
-  if (calme || !duree) { peindre(m, null, c, 1, n); titre.classList.add('peint'); return; }
-  const lw = W / n; rouleau.style.width = lw * 1.1 + 'px'; rouleau.classList.add('on');
-  const t0 = performance.now();
+}
+async function appliquer(i, duree) {
+  choisir(i);
+  /* clic pendant que le mur se peint : on termine vite, puis on enchaîne */
+  if (enCours) { suivante = i; enCours.vite = true; return; }
+  const [, c, on] = TEINTES[i], avant = dessous, moi = enCours = { vite: false };
+  let m;
+  try { m = await masque(); } catch { if (enCours === moi) enCours = null; return; }
+  if (enCours !== moi) return;
+  const fin = () => {
+    finir(m, c, on); enCours = null;
+    const s = suivante; suivante = null;
+    if (s !== null && s !== i) appliquer(s, 1700);
+  };
+  if (calme || !duree) return fin();
+  const n = mobile.matches ? 4 : 6, bs = bandes(m, n), lw = W / n;
+  rouleau.style.width = lw * 1.1 + 'px'; rouleau.style.setProperty('--r', c);
+  neuf.style.color = on; decouper([]); neuf.style.visibility = 'visible';
+  let q = 0, der = performance.now();
   const pas = t => {
-    if (jeton !== anim) return;
-    const q = Math.max(0, Math.min(1, (t - t0) / duree)), p = q < .5 ? 2 * q * q * .5 + q * .5 : 1 - (2 * (1 - q) ** 2 * .5 + (1 - q) * .5);
-    const pos = peindre(m, avant, c, p, n);
-    if (pos) rouleau.style.transform = `translate(${pos.x - lw * .03}px,${pos.y - lw * .17}px)`;
-    if (p > .42) titre.classList.add('peint');
-    if (q < 1) requestAnimationFrame(pas); else rouleau.classList.remove('on');
+    if (enCours !== moi) return;
+    q += Math.min(50, Math.max(0, t - der)) / duree * (moi.vite ? 5 : 1); der = t;
+    if (q >= 1) return fin();
+    const p = .5 * q + .5 * (q < .5 ? 2 * q * q : 1 - 2 * (1 - q) ** 2), { pos, zones } = peindre(m, avant, c, p, bs);
+    decouper(zones);
+    if (pos) { rouleau.style.transform = `translate(${pos.x - lw * .03}px,${pos.y - lw * .17}px)`; rouleau.classList.add('on'); }
+    requestAnimationFrame(pas);
   };
   requestAnimationFrame(pas);
 }
@@ -82,7 +129,14 @@ TEINTES.forEach(([nom, c], i) => {
 mesurer();
 const lancer = () => appliquer(0, 2800);
 img.complete ? lancer() : img.addEventListener('load', lancer, { once: true });
-let rz; addEventListener('resize', () => { if (stage.clientWidth === W && Math.abs(stage.clientHeight - H) < 2) return; clearTimeout(rz); rz = setTimeout(() => { mesurer(); rouleau.classList.remove('on'); appliquer(Math.max(0, actuelle), 0); }, 120); });
+/* redimensionnement ou rotation : on recale et on repose la couleur choisie */
+let rz; addEventListener('resize', () => {
+  clearTimeout(rz); rz = setTimeout(() => {
+    if (Math.abs(stage.clientWidth - W) < 1 && Math.abs(stage.clientHeight - H) < 1) return;
+    enCours = null; suivante = null; mesurer();
+    appliquer(Math.max(0, actuelle), 0);
+  }, 100);
+});
 
 /* ---- menu ---- */
 const burger = $('.burger'), menu = $('#menu');
