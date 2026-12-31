@@ -81,16 +81,18 @@ footer{background:var(--gris);padding:clamp(60px,8vw,110px) var(--pad) 34px}
  .intro{top:104px;transform:none;width:auto;right:var(--pad)}.intro p{margin-top:12px;font-size:1.0625rem}
  h1{font-size:clamp(2.3rem,11.2vw,4rem)}
  .tools{left:0;right:0;bottom:0;padding:12px var(--pad) max(16px,env(safe-area-inset-bottom));justify-content:space-between;background:var(--gris)}
- #fan{height:calc(100% - 96px)}
+ #fan{height:calc(100% - 118px)}
  .head{grid-template-columns:1fr}
  .poses{grid-template-columns:1fr 1fr;gap:10px}.poses li:last-child{grid-column:1/-1}
  .poses li,.poses li:nth-child(n+7){aspect-ratio:auto}.poses button{background:none;border-radius:0;height:auto}.poses img{border-radius:8px;height:auto;aspect-ratio:77/84}.poses li:last-child img{aspect-ratio:4/3}.poses{row-gap:22px!important}
  .cap{position:static;flex-direction:column;align-items:flex-start;padding:9px 0 0;font-size:1rem;background:none}
- #redo{position:absolute;right:var(--pad);top:2px}
+
  .in{display:block}.in>*+*{margin-top:26px}
  .stage{position:sticky;top:10px;z-index:2;box-shadow:0 14px 30px #2a040b99}#hand{height:min(27vh,230px)}
  form{gap:24px 16px}form>*{grid-column:1/-1}
  aside{position:relative;z-index:3}aside .btn{width:100%;margin:0 0 6px}
  .how{padding-top:210px}.how ol{grid-template-columns:1fr;gap:30px}
+ #inks{grid-row:1;grid-column:1/-1}#hint,#redo{grid-row:2;grid-column:1;justify-self:start;min-height:44px;display:flex;align-items:center}
+ #hint:has(~#redo:not([hidden])){display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
