@@ -5,16 +5,18 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 /* ---------- Hero : la chevelure que l'on tond ---------- */
 const phone = matchMedia('(max-width:820px)');
 function hair() {
+  const tap = phone.matches, hint = $('#hint'), redo = $('#redo');   // tap : version téléphone, on rase pour découvrir
+  let HB, total = 0, shaved = 0, done = false;
   const hero = $('.hero'), cv = $('#hair'), clip = $('#clipper'), ctx = cv.getContext('2d'), bv = $('#bits'), btx = bv.getContext('2d'), L = window.KC_LOGO;
-  const SHADES = ['#0b0908', '#14100e', '#1e1713', '#2c211a', '#7a5520'];
+  const SHADES = tap ? ['#0d0a08', '#1b1410', '#2c2019', '#402e22', '#946829'] : ['#0b0908', '#14100e', '#1e1713', '#2c211a', '#7a5520'];
   let W, H, dpr, N, gap, base, cols, rows, frame = 0, X, Y, DX, DY, LEN, CUR, TGT, SH, CUT, R, last = 0, raf = 0, bits = [], ready = false, visible = true;
   const mix = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 
   function build() {
-    W = hero.clientWidth; H = hero.clientHeight; dpr = Math.min(devicePixelRatio || 1, 1.75);
-    dpr = Math.min(dpr, 1.5); cv.width = bv.width = Math.round(W * dpr); cv.height = bv.height = Math.round(H * dpr);
-    const small = W < 700; gap = small ? 3.3 : 4.7; base = small ? 18 : 34;
-    R = small ? 34 : 46;
+    W = hero.clientWidth; HB = hero.clientHeight; H = tap ? $('.hero-text').offsetTop - 6 : HB; if (tap) { cv.style.height = H + 'px'; hero.style.setProperty('--zone', H + 'px'); } dpr = Math.min(devicePixelRatio || 1, 1.75);
+    dpr = Math.min(dpr, 1.5); cv.width = bv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); bv.height = Math.round(HB * dpr);
+    const small = W < 700; gap = tap ? 3.6 : small ? 3.3 : 4.7; base = tap ? 28 : small ? 18 : 34;
+    R = tap ? 40 : small ? 34 : 46;
     // masque du logo rasé dans la masse
     const m = document.createElement('canvas'); m.width = W; m.height = H;
     const c = m.getContext('2d', { willReadFrequently: true });
@@ -24,9 +26,9 @@ function hair() {
     const p = new Path2D(L.d); c.fill(p); c.lineWidth = (small ? 2.2 : 3.4) / k; c.stroke(p);
     c.globalCompositeOperation = 'destination-out'; c.lineWidth = (small ? 4.5 : 9) / k;
     c.beginPath(); c.moveTo(-20, L.yl); c.lineTo(L.w + 20, L.yr); c.stroke();
-    const px = c.getImageData(0, 0, W, H).data, inLogo = (x, y) => x > 0 && y > 0 && x < W && y < H && px[((y | 0) * W + (x | 0)) * 4 + 3] > 90;
-    const logoEnd = top + 180 * k, f0 = Math.min(logoEnd / H - .02, .46), text = $('.hero-text');
-    const f1 = (text.offsetTop + (small ? 0 : 6)) / H;
+    const px = c.getImageData(0, 0, W, H).data, inLogo = (x, y) => !tap && x > 0 && y > 0 && x < W && y < H && px[((y | 0) * W + (x | 0)) * 4 + 3] > 90;
+    const logoEnd = top + 180 * k, f0 = tap ? .8 : Math.min(logoEnd / H - .02, .46), text = $('.hero-text');
+    const f1 = tap ? 1 : (text.offsetTop + (small ? 0 : 6)) / H;
     cols = Math.ceil(W / gap) + 2; rows = Math.ceil((H + base) / gap); N = cols * rows;
     [X, Y, DX, DY, LEN, CUR, TGT, CUT] = Array.from({ length: 8 }, () => new Float32Array(N)); SH = new Uint8Array(N);
     for (let r = 0, i = 0; r < rows; r++) for (let q = 0; q < cols; q++, i++) {
@@ -39,8 +41,9 @@ function hair() {
       if (t < .4 && Math.random() > t * 2.3 + .12) t = 0;
       if (Y[i] + LEN[i] * t * DY[i] > f1 * H) t = 0;
       if (inLogo(x, y)) t = 0; else for (let s = 3; s < LEN[i] * t; s += 2) if (inLogo(x + DX[i] * s, y + DY[i] * s)) { t = s / LEN[i]; break; }
-      TGT[i] = t; CUR[i] = ready || calm ? t : 1; CUT[i] = 0;
+      TGT[i] = t; CUR[i] = done ? 0 : ready || calm || tap ? t : 1; CUT[i] = 0;
     }
+    if (tap) { total = 0; shaved = 0; for (let i = 0; i < N; i++) if (TGT[i] > .05) total++; }
     box = [0, 0, W, H];
   }
   // Seule la zone modifiée est redessinée : box = [x0, y0, x1, y1]
@@ -51,7 +54,7 @@ function hair() {
       const x0 = Math.max(0, Math.floor(box[0] * dpr)), y0 = Math.max(0, Math.floor(box[1] * dpr)), x1 = Math.min(cv.width, Math.ceil(box[2] * dpr)), y1 = Math.min(cv.height, Math.ceil(box[3] * dpr)); box = null;
       if (x1 > x0 && y1 > y0) {
         ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip(); ctx.clearRect(x0, y0, x1 - x0, y1 - y0);
-        ctx.scale(dpr, dpr); ctx.lineWidth = W < 700 ? 1.7 : 2.2;
+        ctx.scale(dpr, dpr); ctx.lineWidth = tap ? 1.9 : W < 700 ? 1.7 : 2.2;
         const m = base * 1.3, r0 = Math.max(0, Math.floor((y0 / dpr - m + base) / gap) - 1) & ~1, r1 = Math.min(rows, Math.ceil((y1 / dpr + base) / gap) + 1), q0 = Math.max(0, Math.floor((x0 / dpr - m) / gap) - 1), q1 = Math.min(cols, Math.ceil((x1 / dpr + m) / gap) + 2);
         // deux rangs à la fois, pour que les teintes se superposent comme de vraies mèches
         for (let r = r0; r < r1; r += 2) for (let s = 0; s < 5; s++) {
@@ -63,7 +66,7 @@ function hair() {
       }
     }
     if (bits.length || hadBits) {
-      btx.setTransform(dpr, 0, 0, dpr, 0, 0); btx.clearRect(0, 0, W, H); btx.lineWidth = 2; btx.strokeStyle = SHADES[2]; btx.beginPath();
+      btx.setTransform(dpr, 0, 0, dpr, 0, 0); btx.clearRect(0, 0, W, HB); btx.lineWidth = 2; btx.strokeStyle = SHADES[2]; btx.beginPath();
       for (const b of bits) { const c = Math.cos(b.a) * b.l, s = Math.sin(b.a) * b.l; btx.moveTo(b.x - c, b.y - s); btx.lineTo(b.x + c, b.y + s); }
       btx.stroke(); hadBits = bits.length > 0;
     }
@@ -75,6 +78,13 @@ function hair() {
   let intro = null;
   function startIntro() { intro = { t0: performance.now(), px: 0 }; clip.style.opacity = 1; }
   function introStep(now) {
+    if (tap) { // une seule passe, sur le logo
+      const l = $('.hero-logo'), u = (now - intro.t0 - 450) / 1000, y = l.offsetTop + l.offsetHeight / 2;
+      if (u < 0) { put(-50, y, 80); return; }
+      const x = -50 + Math.min(1, u) * (W + 110); R = 46; shave(intro.x ?? -50, y, x, y, now); intro.x = x; put(x, y, 80);
+      if (u >= 1) { R = 40; intro = null; ready = true; clip.style.opacity = 0; hint.classList.add('on'); }
+      return;
+    }
     const bands = [[.76, 1.1, 1, 560], [.52, .76, -1, 520], [-.1, .52, 1, 900]];
     let t = now - intro.t0 - 250; if (t < 0) { put(-60, H * .86, 90); return; }
     for (let b = 0; b < 3; b++) {
@@ -94,22 +104,38 @@ function hair() {
   function shave(x0, y0, x1, y1, now) {
     const dx = x1 - x0, dy = y1 - y0, q = dx * dx + dy * dy || 1;
     for (let i = 0; i < N; i++) {
-      if (Y[i] < 84 || TGT[i] < .03) continue;
+      if (tap ? CUR[i] < .02 : Y[i] < 84 || TGT[i] < .03) continue;
       const u = Math.max(0, Math.min(1, ((X[i] - x0) * dx + (Y[i] - y0) * dy) / q)), ex = X[i] - x0 - u * dx, ey = Y[i] - y0 - u * dy;
-      if (ex * ex + ey * ey < R * R) { if (CUR[i] > .2) spill(i, dx); if (CUR[i] !== TGT[i] || TGT[i] > .06) { CUR[i] = Math.min(TGT[i], .06); touch(i); } CUT[i] = now; }
+      if (ex * ex + ey * ey < R * R) {
+        if (tap) { spill(i, dx); if (TGT[i] > .05) shaved++; CUR[i] = 0; CUT[i] = 0; touch(i); continue; } if (CUR[i] > .2) spill(i, dx); if (CUR[i] !== TGT[i] || TGT[i] > .06) { CUR[i] = Math.min(TGT[i], .06); touch(i); } CUT[i] = now; }
     }
   }
+  // téléphone : passé la moitié, le reste tombe tout seul
+  let drop = 0;
+  function finish(now) {
+    const y = (now - drop) / 650 * H * 1.15;
+    for (let i = 0; i < N; i++) if (CUR[i] > .02 && Y[i] < y) { spill(i, 0); CUR[i] = 0; touch(i); }
+    if (y > H) { drop = 0; redo.hidden = false; }
+  }
+  redo.addEventListener('click', () => { redo.hidden = true; done = false; shaved = 0; hero.classList.remove('done'); for (let i = 0; i < N; i++) CUT[i] = 1; hint.classList.add('on'); wake(); });
   function tick(now) {
     raf = 0; frame++; const dt = Math.min(40, now - last || 16) / 16; last = now; let busy = false;
     if (intro) { introStep(now); busy = true; }
+    if (tap && ready && !done && shaved > total * .55) { done = true; drop = now; hero.classList.add('done'); clip.style.opacity = 0; hint.classList.remove('on'); }
+    if (drop) { finish(now); busy = true; }
     if (ptr && ptr.dirty) { shave(ptr.px, ptr.py, ptr.x, ptr.y, now); ptr.px = ptr.x; ptr.py = ptr.y; ptr.dirty = false; busy = true; }
     if (ready) for (let i = 0; i < N; i++) if (CUT[i]) { busy = true; if (now - CUT[i] > 2600 && frame % 4 === 0) { CUR[i] = Math.min(TGT[i], CUR[i] + .05 * dt); touch(i); if (CUR[i] >= TGT[i]) CUT[i] = 0; } }
     for (const b of bits) { b.vy += .42 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt; }
-    if (bits.length) { bits = bits.filter(b => b.y < H + 20); busy = true; }
+    if (bits.length) { bits = bits.filter(b => b.y < HB + 20); busy = true; }
     draw(); if (busy && visible) wake();
   }
   const wake = () => { if (!raf) raf = requestAnimationFrame(tick); };
-  if (!calm) {
+  if (tap) {
+    const at = e => { const r = hero.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top - 18]; };
+    cv.addEventListener('pointerdown', e => { if (!ready || done) return; const [x, y] = at(e); cv.setPointerCapture(e.pointerId); ptr = { x, y, px: x, py: y, tilt: 0, dirty: true }; hint.classList.remove('on'); clip.style.opacity = 1; put(x, y, 0); wake(); });
+    cv.addEventListener('pointermove', e => { if (!ptr || done) return; const [x, y] = at(e); ptr.tilt += (Math.max(-50, Math.min(50, (x - ptr.x) * 3)) - ptr.tilt) * .25; ptr.x = x; ptr.y = y; ptr.dirty = true; put(x, y, ptr.tilt); wake(); });
+    for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { ptr = null; clip.style.opacity = 0; });
+  } else if (!calm) {
     hero.addEventListener('pointermove', e => {
       if (!ready) return; const r = hero.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       if (!ptr) ptr = { x, y, px: x, py: y, tilt: 0 };
@@ -120,11 +146,11 @@ function hair() {
     hero.addEventListener('pointerleave', out); hero.addEventListener('pointercancel', out); hero.addEventListener('pointerup', e => e.pointerType !== 'mouse' && out());
   }
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); }).observe(hero);
-  let w0 = innerWidth, to; addEventListener('resize', () => { if (innerWidth === w0 && Math.abs(hero.clientHeight - H) < 2) return; w0 = innerWidth; clearTimeout(to); to = setTimeout(() => { if (intro) { intro = null; ready = true; clip.style.opacity = 0; hero.classList.add('live'); } build(); wake(); }, 150); });
-  const go = () => { build(); draw(); if (calm) ready = true; else startIntro(); wake(); };
+  let w0 = innerWidth, to; addEventListener('resize', () => { if (innerWidth === w0 && (tap || Math.abs(hero.clientHeight - HB) < 2)) return; if (phone.matches !== tap) return location.reload(); w0 = innerWidth; clearTimeout(to); to = setTimeout(() => { if (intro) { intro = null; ready = true; clip.style.opacity = 0; if (!tap) hero.classList.add('live'); } build(); wake(); }, 150); });
+  const go = () => { build(); draw(); hero.classList.add('ready'); if (calm) ready = true; else startIntro(); wake(); };
   Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 700))]).then(go);
 }
-if (!phone.matches) hair(); else phone.addEventListener('change', hair, { once: true });
+if (!(phone.matches && calm)) hair(); else $('.hero').classList.add('ready');
 
 /* ---------- Barre ---------- */
 const bar = $('#bar'); let ly = scrollY;

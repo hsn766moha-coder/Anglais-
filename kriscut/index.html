@@ -14,6 +14,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preload" href="fonts/bodoni.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.className="js"</script>
 <link rel="stylesheet" href="style.css">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"HairSalon","name":"KrisCut","description":"Coiffeur barbier à domicile","areaServed":"Lille et alentours","priceRange":"15 € à 30 €","sameAs":["https://www.instagram.com/kriscut59/"]}</script>
 </head>
@@ -38,6 +39,8 @@
     </div>
   </div>
   <canvas id="hair" aria-hidden="true"></canvas><canvas id="bits" aria-hidden="true"></canvas>
+  <p class="hint" id="hint" aria-hidden="true">Passez le doigt pour tondre</p>
+  <button class="redo" id="redo" type="button" hidden>Recommencer</button>
   <svg class="clipper" id="clipper" viewBox="0 0 90 210" aria-hidden="true">
     <path d="M10 26h70v14H10z" fill="#d9a441"/><path d="M10 26V8h4v18h4V8h4v18h4V8h4v18h4V8h4v18h4V8h4v18h4V8h4v18h4V8h4v18h4V8h4v18h4V8h4v18z" fill="#f1ece2"/>
     <path d="M12 40h66l-7 34c-2 12 1 40-2 66-3 24-7 44-13 54-4 7-18 7-22 0-6-10-10-30-13-54-3-26 0-54-2-66z" fill="#1d1a18" stroke="#fff" stroke-width="2.5"/>
