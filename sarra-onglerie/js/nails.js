@@ -1,16 +1,18 @@
-/* Moteur de rendu des ongles : forme, vernis, motif et reflets, en canvas 2D. */
+/* Ongles du configurateur.
+   Lumière, reflets et ombres viennent de rendus 3D (img/pose3d) ; ici on ne peint que la couleur et le motif. */
 (() => {
   const W = 300, LEN = { courte: 350, moyenne: 440, longue: 550 };
   const COLORS = {
-    blanc: { hex: '#f7f1ee', nom: 'blanc laiteux' },
-    rose: { hex: '#e2a3a3', nom: 'rose' },
+    blanc: { hex: '#f1e6e0', nom: 'blanc laiteux' },
+    rose: { hex: '#dd9698', nom: 'rose' },
     rouge: { hex: '#c4121b', nom: 'rouge' },
-    bordeaux: { hex: '#5a0c1b', nom: 'bordeaux' },
-    chocolat: { hex: '#4b2a20', nom: 'chocolat' }
+    bordeaux: { hex: '#5e0c1c', nom: 'bordeaux' },
+    chocolat: { hex: '#4e2c21', nom: 'chocolat' }
   };
-  const NUDE = '#f0cfc7', GOLD = '#c9963c';
+  const NUDE = '#eec6bc', ROSE = '#e3aca4', LAIT = '#f3e5df';
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
+  /* Mêmes contours que la scène 3D. */
   function outline(shape, H) {
     const p = new Path2D(), k = H - .42 * W;
     p.moveTo(0, k);
@@ -33,132 +35,124 @@
     return p;
   }
 
-  function blur(src, w, h, r) {
-    const out = new Float32Array(w * h), tmp = new Float32Array(w * h), n = 2 * r + 1;
-    for (let y = 0; y < h; y++) { let s = 0;
-      for (let x = -r; x < w; x++) { s += x + r < w ? src[y * w + x + r] : 0; if (x - r - 1 >= 0) s -= src[y * w + x - r - 1]; if (x >= 0) tmp[y * w + x] = s / n; } }
-    for (let x = 0; x < w; x++) { let s = 0;
-      for (let y = -r; y < h; y++) { s += y + r < h ? tmp[(y + r) * w + x] : 0; if (y - r - 1 >= 0) s -= tmp[(y - r - 1) * w + x]; if (y >= 0) out[y * w + x] = s / n; } }
-    return out;
-  }
-  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  /* Le motif est posé en relief : une ombre portée très courte, comme une couche de gel. */
+  const relief = (c, on) => { c.shadowColor = on ? 'rgba(70,20,16,.45)' : 'transparent'; c.shadowBlur = on ? 5 : 0; c.shadowOffsetX = on ? 2 : 0; c.shadowOffsetY = on ? 3 : 0; };
 
-  /* Éclairage calculé une fois par forme : l'ongle est un cylindre bombé sous une boîte à lumière. */
-  const cache = {};
-  function geometry(shape, len) {
-    const key = shape + len; if (cache[key]) return cache[key];
-    const H = LEN[len], P = 24, w = W + 2 * P, h = H + 2 * P, path = outline(shape, H);
-    const m = canvas(w, h), mx = m.getContext('2d', { willReadFrequently: true });
-    mx.translate(P, P); mx.fill(path);
-    const d = mx.getImageData(0, 0, w, h).data, a = new Float32Array(w * h);
-    for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3] / 255;
-    const b = blur(blur(a, w, h, 9), w, h, 9);
-    const g = canvas(w, h), gx = g.getContext('2d'), im = gx.createImageData(w, h), o = im.data;
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x; if (!a[i]) continue;
-      const u = (x - P - W / 2) / (W / 2), v = (y - P) / H;
-      let nx = u * .72 - (b[i + 1] - b[i - 1]) * 9, ny = (v - .5) * .34 - (b[i + w] - b[i - w]) * 9;
-      const q = Math.hypot(nx, ny, 1); nx /= q; ny /= q; const nz = 1 / q;
-      const rx = 2 * nz * nx, ry = 2 * nz * ny;
-      const band = ss(-.86, -.74, rx) * (1 - ss(-.6, -.46, rx)) * ss(-.62, -.5, ry) * (1 - ss(.2, .5, ry));
-      const thin = ss(.78, .84, rx) * (1 - ss(.9, .97, rx)) * ss(-.5, -.3, ry) * (1 - ss(.1, .5, ry));
-      const veil = (1 - ss(-.7, .5, ry)) * .1;
-      const hi = Math.min(1, band * .56 + thin * .3 + veil);
-      const dark = Math.pow(1 - nz, 1.15) * 1.0 * (rx > 0 ? 1.1 : .85);
-      const al = Math.min(1, hi + dark * (1 - hi)), c = al ? hi / al * 255 : 0, j = i * 4;
-      o[j] = o[j + 1] = o[j + 2] = c; o[j + 3] = al * 255;
+  /* Trait de pinceau fin : plein au milieu, effilé aux deux bouts. */
+  function brushLine(c, p, w0, w1, w2) {
+    const L = [], R = [];
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40, u = 1 - t, q = k => u * u * u * p[k] + 3 * u * u * t * p[k + 2] + 3 * u * t * t * p[k + 4] + t * t * t * p[k + 6];
+      const d = k => 3 * u * u * (p[k + 2] - p[k]) + 6 * u * t * (p[k + 4] - p[k + 2]) + 3 * t * t * (p[k + 6] - p[k + 4]);
+      const x = q(0), y = q(1), dx = d(0), dy = d(1), n = Math.hypot(dx, dy) || 1, w = (u * u * w0 + 2 * u * t * w1 + t * t * w2) / 2;
+      L.push([x - dy / n * w, y + dx / n * w]); R.unshift([x + dy / n * w, y - dx / n * w]);
     }
-    gx.putImageData(im, 0, 0);
-    return cache[key] = { W, H, P, path, gloss: g, shape };
+    c.beginPath(); [...L, ...R].forEach((a, i) => i ? c.lineTo(...a) : c.moveTo(...a)); c.closePath(); c.fill();
   }
-
   function bow(c, x, y, s, col) {
-    c.save(); c.translate(x, y); c.scale(s, s); c.rotate(-.12);
-    c.strokeStyle = col; c.lineWidth = 11; c.lineCap = c.lineJoin = 'round';
-    c.beginPath();
-    c.moveTo(0, 0); c.bezierCurveTo(-30, -62, -100, -58, -84, -8); c.bezierCurveTo(-76, 26, -26, 14, 0, 0);
-    c.bezierCurveTo(30, -62, 100, -58, 84, -8); c.bezierCurveTo(76, 26, 26, 14, 0, 0);
-    c.moveTo(0, 0); c.bezierCurveTo(-12, 50, -50, 62, -58, 118);
-    c.moveTo(0, 0); c.bezierCurveTo(14, 46, 48, 66, 46, 124); c.stroke();
-    c.fillStyle = col; c.beginPath(); c.ellipse(0, 0, 14, 12, 0, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.beginPath(); c.arc(-3, -3, 5, 0, 7); c.fill();
-    c.restore();
+    c.save(); c.translate(x, y); c.scale(s, s); c.rotate(-.1); c.fillStyle = col; relief(c, true);
+    for (const m of [-1, 1]) {
+      brushLine(c, [0, 0, m * 24, -58, m * 92, -66, m * 92, -18], 5, 14, 12);
+      brushLine(c, [m * 92, -18, m * 92, 22, m * 34, 16, 0, 0], 12, 13, 5);
+      brushLine(c, [0, 4, m * 10, 48, m * 52, 62, m * 50, 128], 8, 15, 2);
+    }
+    c.beginPath(); c.ellipse(0, 0, 14, 12, 0, 0, 7); c.fill();
+    const g = c.createRadialGradient(-3, -4, 1, 0, 0, 9); g.addColorStop(0, '#fff'); g.addColorStop(.5, '#e9e2dc'); g.addColorStop(1, '#a89a90');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, 8, 0, 7); c.fill(); c.restore();
   }
+  const gold = (c, H) => { const g = c.createLinearGradient(0, 0, W, H); ['#8d5f1c', '#e9c46f', '#fff1bd', '#c08a34', '#f2d484', '#8d5f1c'].forEach((v, i) => g.addColorStop(i / 5, v)); return g; };
 
-  function design(geo, color, motif) {
-    const { H, path, shape } = geo, cv = canvas(W, H), c = cv.getContext('2d'), col = COLORS[color].hex;
+  function design(shape, len, color, motif) {
+    const H = LEN[len], path = outline(shape, H), cv = canvas(W, H), c = cv.getContext('2d'), col = COLORS[color].hex;
     const full = f => { c.fillStyle = f; c.fillRect(0, 0, W, H); };
-    const milk = color === 'blanc' ? '#e6b3ac' : NUDE;
+    const nude = () => { const g = c.createLinearGradient(0, 0, 0, H), n = color === 'blanc' ? ROSE : NUDE; g.addColorStop(0, '#f2d5cc'); g.addColorStop(.35, n); g.addColorStop(1, n); full(g); };
     if (motif === 'french') {
-      full(milk);
+      nude();
       const y = shape === 'amande' ? .5 * W : shape === 'ovale' ? .36 * W : .27 * W, dip = shape === 'carree' ? .2 * W : .3 * W;
-      c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, y + dip);
-      c.quadraticCurveTo(W / 2, y - dip, 0, y + dip); c.fill();
+      c.fillStyle = col; relief(c, true); c.beginPath(); c.moveTo(-20, -20); c.lineTo(W + 20, -20); c.lineTo(W + 20, y + dip * 1.1);
+      c.quadraticCurveTo(W / 2, y - dip * 1.1, -20, y + dip * 1.1); c.fill();
     } else if (motif === 'lisere') {
-      full(col === COLORS.blanc.hex ? milk : '#f3e3df');
-      c.save(); c.clip(path); full(col);
-      c.translate(W * .09, H * .085); c.scale(.82, 1);
-      c.fillStyle = color === 'blanc' ? milk : '#f5e9e6'; c.fill(path);
-      c.lineWidth = 9; c.strokeStyle = GOLD; c.stroke(path); c.restore();
+      full(col);
+      c.save(); c.translate(W * .1, H * .09); c.scale(.8, 1);
+      c.fillStyle = color === 'blanc' ? ROSE : LAIT; c.fill(path); c.restore();
+      c.save(); c.translate(W * .1, H * .09); c.scale(.8, 1); relief(c, true);
+      c.lineWidth = 9; c.strokeStyle = gold(c, H); c.stroke(path); c.restore();
     } else if (motif === 'pois') {
-      full(color === 'blanc' ? milk : '#fbf5f1'); c.fillStyle = col;
-      let r = 0; for (let y = 28; y < H; y += 56, r++) for (let x = r % 2 ? 6 : 44; x < W; x += 76) {
+      color === 'blanc' ? nude() : full(LAIT); c.fillStyle = col; relief(c, true);
+      let r = 0; for (let y = 30; y < H; y += 58, r++) for (let x = r % 2 ? 8 : 46; x < W; x += 78) {
         c.beginPath(); c.arc(x + (r * 37 % 11) - 5, y + (x * 13 % 9) - 4, 10 + (x + r * 5) % 5, 0, 7); c.fill(); }
     } else if (motif === 'noeud') {
-      full(milk); bow(c, W / 2, H * .46, 1.15, col);
+      nude(); bow(c, W / 2, H * .47, 1.12, col);
     } else if (motif === 'diagonale') {
-      full(milk); const a = H * .74, b = H * .16;
-      c.fillStyle = col; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, b); c.lineTo(0, a); c.fill();
+      nude(); const a = H * .74, b = H * .16;
+      c.fillStyle = col; relief(c, true); c.beginPath(); c.moveTo(-9, -9); c.lineTo(W + 9, -9); c.lineTo(W + 9, b); c.lineTo(-9, a); c.fill(); relief(c, false);
       let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-      for (let i = 0; i < 520; i++) { const t = rnd(), k = (rnd() + rnd() - 1) * 17;
-        c.fillStyle = ['#f3d48a', GOLD, '#9c6b1e', '#fff0c4'][i % 4]; c.beginPath(); c.arc(t * W, a + (b - a) * t + k, 1.5 + rnd() * 3, 0, 7); c.fill(); }
+      for (let i = 0; i < 900; i++) { const t = rnd(), k = (rnd() + rnd() + rnd() - 1.5) * 20;
+        c.fillStyle = ['#f3d48a', '#c9963c', '#7e5415', '#fff6d8', '#e2b65a'][i % 5]; c.beginPath(); c.arc(t * W, a + (b - a) * t + k, .9 + rnd() * rnd() * 4, 0, 7); c.fill(); }
     } else full(col);
     return cv;
   }
 
-  /* Un ongle peignable. paint = couche de vernis dans le repère de l'ongle. */
-  class Nail {
-    constructor(shape, len) { this.setShape(shape, len); }
-    setShape(shape, len) { this.g = geometry(shape, len); this.paint = canvas(W, this.g.H); this.dirty = true; this.out = canvas(W + 48, this.g.H + 48); }
-    ink(fill) { return typeof fill === 'string' ? fill : this.paint.getContext('2d').createPattern(fill, 'no-repeat'); }
-    stroke(x0, y0, x1, y1, w, fill) {
-      const c = this.paint.getContext('2d'); c.strokeStyle = this.ink(fill); c.lineWidth = w; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1 + .01); c.stroke(); this.dirty = true;
-    }
-    coat(fill) { const c = this.paint.getContext('2d'); c.fillStyle = this.ink(fill); c.fillRect(0, 0, W, this.g.H); this.dirty = true; }
-    clear() { this.paint.getContext('2d').clearRect(0, 0, W, this.g.H); this.dirty = true; }
-    render() {
-      if (!this.dirty) return this.out; this.dirty = false;
-      const { H, P, path, gloss } = this.g, o = this.out, c = o.getContext('2d');
-      const wet = Nail.tmp || (Nail.tmp = canvas(W + 48, 600)), t = wet.getContext('2d');
-      c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, o.width, o.height);
-      const nude = c.createLinearGradient(0, P, 0, P + H);
-      nude.addColorStop(0, '#f3e4dc'); nude.addColorStop(.2, '#eccdc2'); nude.addColorStop(.85, '#e5bcb0'); nude.addColorStop(1, '#efd8ce');
-      c.save(); c.translate(P, P); c.clip(path); c.translate(-P, -P); c.fillStyle = nude; c.fillRect(0, 0, o.width, o.height);
-      c.fillStyle = 'rgba(255,248,243,.45)'; c.beginPath(); c.ellipse(P + W / 2, P + H, W * .3, W * .2, 0, 0, 7); c.fill();
-      c.globalAlpha = .45; c.drawImage(gloss, 0, 0); c.globalAlpha = 1;
-      t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, wet.width, wet.height);
-      t.drawImage(this.paint, P, P); t.globalCompositeOperation = 'source-atop'; t.drawImage(gloss, 0, 0);
-      c.shadowColor = 'rgba(40,8,10,.5)'; c.shadowBlur = 9; c.shadowOffsetY = 3; c.drawImage(wet, 0, 0);
-      c.restore();
-      return o;
-    }
-    /* x, y = base de l'ongle ; s = échelle ; r = rotation */
-    draw(ctx, x, y, s, r) {
-      this.m = { x, y, s, r }; const { H, P, path } = this.g, im = this.render(), dpr = ctx.dpr || 1;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(r); ctx.scale(s, s); ctx.translate(-W / 2, -H);
-      ctx.save(); ctx.shadowColor = 'rgba(20,10,10,.42)'; ctx.shadowBlur = 46 * s * dpr; ctx.shadowOffsetX = 10 * s * dpr; ctx.shadowOffsetY = 26 * s * dpr;
-      ctx.fillStyle = '#c99'; ctx.fill(path); ctx.restore();
-      ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, -P, -P); ctx.restore();
-    }
-    local(px, py) {
-      const { x, y, s, r } = this.m, dx = px - x, dy = py - y, c = Math.cos(-r), n = Math.sin(-r);
-      return [(dx * c - dy * n) / s + W / 2, (dx * n + dy * c) / s + this.g.H];
-    }
-    world(lx, ly) {
-      const { x, y, s, r } = this.m, dx = (lx - W / 2) * s, dy = (ly - this.g.H) * s, c = Math.cos(r), n = Math.sin(r);
-      return [x + dx * c - dy * n, y + dx * n + dy * c];
-    }
+  /* Disposition identique à la scène 3D : unité = largeur d'ongle, cadre 6 × 3,75. */
+  const SIZES = [.98, .9, 1, .92, .74], TURN = [-.13, -.055, 0, .055, .14], DROP = [.30, .07, 0, .07, .27], GAP = .135, VW = 1200, VH = 750, U = VW / 6;
+  function layout(len) {
+    const H = LEN[len] / 300; let x = 0; const xs = SIZES.map(s => { const c = x + s / 2; x += s + GAP; return c; }); x -= GAP;
+    return SIZES.map((s, i) => ({ x: (xs[i] - x / 2 + 3) * U, y: (1.875 + H / 2 - .02 + DROP[i] * .62) * U, s: s * U / W, r: TURN[i] }));
   }
-  window.Nails = { Nail, design, COLORS, W };
+
+  const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+  const store = {};
+  const scene = (shape, len) => { const k = `${shape}-${len}`; return store[k] ??= Promise.all(['fond', 'mat', 'gloss'].map(n => image(`img/pose3d/${k}-${n}.webp`))).then(([fond, mat, gloss]) => ({ fond, mat, gloss })).catch(e => { store[k] = null; throw e; }); };
+
+  class Hand {
+    constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); cv.width = VW; cv.height = VH; this.lay = canvas(VW, VH); this.tmp = canvas(W, LEN.longue); this.shift = 0; this.turn = 0; }
+
+    /* look = { shape, len, color, motif, on: [index des ongles décorés] } */
+    async show(look, still) {
+      const turn = ++this.turn, sc = await scene(look.shape, look.len); if (turn !== this.turn) return;
+      const deco = design(look.shape, look.len, look.color, look.motif), plain = design(look.shape, look.len, look.color, 'uni');
+      const paints = SIZES.map((_, i) => look.motif !== 'uni' && look.on.includes(i) ? deco : plain), key = look.shape + look.len;
+      const same = this.key === key;
+      if (same && this.paints) this.settle();
+      const ghost = !same && this.key && !still ? canvas(VW, VH) : null; if (ghost) ghost.getContext('2d').drawImage(this.cv, 0, 0);
+      const old = same ? this.paints : null;
+      Object.assign(this, { sc, key, path: outline(look.shape, LEN[look.len]), H: LEN[look.len], pos: layout(look.len), old, next: paints, wipe: old && !still ? 0 : 1 });
+      if (!old) this.paints = paints;
+      if (still || (!ghost && !old)) { this.settle(); return this.draw(); }
+      const ms = ghost ? 420 : 900; let t0;
+      const tick = t => {
+        if (turn !== this.turn) return; t0 ??= t; const p = Math.min(1, (t - t0) / ms);
+        if (ghost) { this.wipe = 1; this.draw(); this.c.globalAlpha = 1 - p * p * (3 - 2 * p); this.c.drawImage(ghost, 0, 0); this.c.globalAlpha = 1; }
+        else { this.wipe = p; this.draw(); }
+        p < 1 ? requestAnimationFrame(tick) : (this.settle(), this.draw());
+      };
+      requestAnimationFrame(tick);
+    }
+    settle() { this.paints = this.next || this.paints; this.old = null; this.wipe = 1; }
+
+    /* Le nouveau vernis avance de la cuticule vers la pointe, avec un front arrondi. */
+    coat(i) {
+      if (!this.old || this.old[i] === this.next[i]) return this.next[i];
+      const p = Math.min(1, Math.max(0, (this.wipe - i * .1) / .6)), e = p * p * (3 - 2 * p); if (!p) return this.old[i]; if (p === 1) return this.next[i];
+      const t = this.tmp.getContext('2d'), H = this.H, r = 200 + e * (H + 60);
+      t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, W, H); t.drawImage(this.next[i], 0, 0);
+      const g = t.createRadialGradient(W / 2, H + 200, Math.max(0, r - 34), W / 2, H + 200, r); g.addColorStop(0, '#000'); g.addColorStop(1, 'transparent');
+      t.globalCompositeOperation = 'destination-in'; t.fillStyle = g; t.fillRect(0, 0, W, H);
+      t.globalCompositeOperation = 'destination-over'; t.drawImage(this.old[i], 0, 0); return this.tmp;
+    }
+    draw() {
+      if (!this.sc) return; const { c, sc } = this, l = this.lay.getContext('2d');
+      l.setTransform(1, 0, 0, 1, 0, 0); l.globalCompositeOperation = 'source-over'; l.clearRect(0, 0, VW, VH);
+      this.pos.forEach((n, i) => {
+        l.save(); l.translate(n.x, n.y); l.rotate(n.r); l.scale(n.s, n.s); l.translate(-W / 2, -this.H); l.clip(this.path);
+        l.drawImage(this.coat(i), 0, 0); l.setTransform(1, 0, 0, 1, 0, 0);
+        l.globalCompositeOperation = 'multiply'; l.drawImage(sc.mat, 0, 0, VW, VH);
+        l.globalCompositeOperation = 'screen'; l.drawImage(sc.gloss, this.shift, 0, VW, VH); l.restore();
+      });
+      c.drawImage(sc.fond, 0, 0, VW, VH); c.drawImage(this.lay, 0, 0);
+    }
+    /* La lumière glisse un peu sur les ongles quand on bouge. v entre -1 et 1. */
+    light(v) { const s = Math.round(v * 14) / 2; if (s !== this.shift) { this.shift = s; if (this.wipe === 1) this.draw(); } }
+  }
+  window.Nails = { Hand, COLORS };
 })();
