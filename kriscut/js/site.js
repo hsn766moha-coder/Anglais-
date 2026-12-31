@@ -3,7 +3,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- Hero : la chevelure que l'on tond ---------- */
-(function hair() {
+const phone = matchMedia('(max-width:820px)');
+function hair() {
   const hero = $('.hero'), cv = $('#hair'), clip = $('#clipper'), ctx = cv.getContext('2d'), bv = $('#bits'), btx = bv.getContext('2d'), L = window.KC_LOGO;
   const SHADES = ['#0b0908', '#14100e', '#1e1713', '#2c211a', '#7a5520'];
   let W, H, dpr, N, gap, base, cols, rows, frame = 0, X, Y, DX, DY, LEN, CUR, TGT, SH, CUT, R, last = 0, raf = 0, bits = [], ready = false, visible = true;
@@ -122,7 +123,8 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
   let w0 = innerWidth, to; addEventListener('resize', () => { if (innerWidth === w0 && Math.abs(hero.clientHeight - H) < 2) return; w0 = innerWidth; clearTimeout(to); to = setTimeout(() => { if (intro) { intro = null; ready = true; clip.style.opacity = 0; hero.classList.add('live'); } build(); wake(); }, 150); });
   const go = () => { build(); draw(); if (calm) ready = true; else startIntro(); wake(); };
   Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 700))]).then(go);
-})();
+}
+if (!phone.matches) hair(); else phone.addEventListener('change', hair, { once: true });
 
 /* ---------- Barre ---------- */
 const bar = $('#bar'); let ly = scrollY;
@@ -151,7 +153,7 @@ const d = new Date(); jour.min = new Date(d - d.getTimezoneOffset() * 6e4).toISO
 const picked = () => items.filter(i => i.q);
 function text() {
   const list = picked(), sum = list.reduce((s, i) => s + i.q * i.p, 0), m = $('[name=m]:checked');
-  let t = `Bonjour Kris, je voudrais un rendez-vous à domicile : ${list.map(i => `${i.q} ${i.q > 1 ? i.pl : i.n}`).join(', ')} (${sum} €).`;
+  let t = `Bonjour Kris, je voudrais un rendez-vous à domicile : ${list.map(i => `${i.q} ${i.q > 1 ? i.pl : i.n}`).join(', ')} (${sum}\u00a0€).`;
   if (ville.value.trim()) t += ` Je suis à ${ville.value.trim()}.`;
   const day = jour.value && new Date(jour.value + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   if (day || m) t += ` Idéalement ${[day, m && (m.value === 'matin' ? 'le matin' : m.value === 'soir' ? 'le soir' : 'l’après-midi')].filter(Boolean).join(', ')}.`;
@@ -171,13 +173,13 @@ const send = (url, app) => e => { e.preventDefault();
 $('#send').onclick = send('https://ig.me/m/kriscut59', 'Instagram'); $('#snap').onclick = send('https://www.snapchat.com/add/kriscut59', 'Snapchat');
 
 /* ---------- Mouvements liés au défilement ---------- */
-if (calm || !window.gsap) return;
+if (calm || !window.gsap || phone.matches) return;
 gsap.registerPlugin(ScrollTrigger);
 const say = $('#say'); say.innerHTML = say.textContent.split(' ').map(w => `<span>${w}</span>`).join(' ');
 gsap.fromTo('#say span', { opacity: .14 }, { opacity: 1, stagger: .1, ease: 'none', scrollTrigger: { trigger: say, start: 'top 78%', end: 'bottom 48%', scrub: .4 } });
 gsap.fromTo('#wide', { clipPath: 'polygon(22% 14%,82% 4%,78% 86%,18% 96%)' }, { clipPath: 'polygon(0% 0%,100% 0%,100% 100%,0% 100%)', ease: 'none', scrollTrigger: { trigger: '#wide', start: 'top 92%', end: 'top 12%', scrub: .4 } });
 gsap.fromTo('#wide img', { yPercent: -15 }, { yPercent: 0, ease: 'none', scrollTrigger: { trigger: '#wide', start: 'top bottom', end: 'bottom top', scrub: true } });
-if (innerWidth > 820) gsap.fromTo('#track', { x: () => innerWidth * .28 }, { x: () => -Math.max(0, $('#track').scrollWidth - innerWidth), ease: 'none', scrollTrigger: { trigger: '#reel', start: 'top bottom', end: 'bottom 25%', scrub: .5, invalidateOnRefresh: true } });
+gsap.fromTo('#track', { x: () => innerWidth * .28 }, { x: () => -Math.max(0, $('#track').scrollWidth - innerWidth), ease: 'none', scrollTrigger: { trigger: '#reel', start: 'top bottom', end: 'bottom 25%', scrub: .5, invalidateOnRefresh: true } });
 $$('.ba').forEach((b, k) => { const i = $('input', b), o = { v: 96 }; i.value = 96; i.dispatchEvent(new Event('input')); const t = gsap.to(o, { v: 50, duration: 1.3, delay: k * .15, ease: 'power3.inOut', onUpdate() { i.value = o.v; i.dispatchEvent(new Event('input')); }, scrollTrigger: { trigger: b, start: 'top 60%', once: true } }); i.addEventListener('pointerdown', () => t.kill()); });
 const cut = { trigger: '#footword', start: 'top bottom', end: 'bottom 82%', scrub: .4 };
 gsap.fromTo('#footword .lt', { x: 150, y: -14 }, { x: 5, y: 0, ease: 'none', scrollTrigger: cut }); gsap.fromTo('#footword .lb', { x: -150, y: 14 }, { x: -5, y: 0, ease: 'none', scrollTrigger: { ...cut } });
