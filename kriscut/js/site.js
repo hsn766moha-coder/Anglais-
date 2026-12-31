@@ -121,7 +121,7 @@ function hair() {
   function tick(now) {
     raf = 0; frame++; const dt = Math.min(40, now - last || 16) / 16; last = now; let busy = false;
     if (intro) { introStep(now); busy = true; }
-    if (tap && ready && !done && shaved > total * .5) { done = true; drop = now; hero.classList.add('done'); clip.style.opacity = 0; hint.classList.remove('on'); }
+    if (tap && ready && !done && shaved > total * .62) { done = true; drop = now; hero.classList.add('done'); clip.style.opacity = 0; hint.classList.remove('on'); }
     if (drop) { finish(now); busy = true; }
     if (ptr && ptr.dirty) { shave(ptr.px, ptr.py, ptr.x, ptr.y, now); ptr.px = ptr.x; ptr.py = ptr.y; ptr.dirty = false; busy = true; }
     if (ready) for (let i = 0; i < N; i++) if (CUT[i]) { busy = true; if (now - CUT[i] > 2600 && frame % 4 === 0) { CUR[i] = Math.min(TGT[i], CUR[i] + .05 * dt); touch(i); if (CUR[i] >= TGT[i]) CUT[i] = 0; } }
