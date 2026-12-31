@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Minuteur</title>
+<meta name="description" content="Minuteur de sport : séries, temps d'exercice et temps de pause.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15171a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Minuteur">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+@font-face{font-family:Barlow;src:url(barlow.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#15171a);--ink:light-dark(#15171a,#f5f5f3);--soft:light-dark(#f0f0ed,#24272c);--mute:light-dark(#5c6066,#a9adb3);
+--work:#ff6a3d;--rest:#6fd0e6;--prep:#ffd447;--warm:#8fdc6a;--cool:#c9b0ff;
+--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,sans-serif}
+h1,h2,h3,.num,.big{font-family:Barlow,"Arial Narrow",sans-serif;font-weight:600;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{border:0;background:var(--soft);border-radius:14px;min-height:48px;padding:0 18px;cursor:pointer;touch-action:manipulation;font-weight:600}
+button:active{opacity:.7}
+button:disabled{opacity:.35}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block}
+.fill{fill:currentColor}
+.ic{width:48px;padding:0;display:grid;place-items:center;flex:none}
+.main{background:var(--ink);color:var(--bg)}
+.view{max-width:560px;margin:auto;padding:calc(20px + var(--top)) 20px calc(120px + var(--bot))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+h1{font-size:40px}
+/* liste */
+ul{list-style:none;margin:0;padding:0}
+li{padding:18px 0;border-top:1px solid var(--soft)}
+.row{display:flex;align-items:center;gap:14px}
+.open{flex:1;background:none;padding:0;text-align:left;border-radius:6px;font-weight:400}
+.open h3{font-size:27px;overflow-wrap:anywhere}
+.open span{color:var(--mute)}
+.go{width:60px;height:60px;border-radius:50%;background:var(--work);color:#15171a}
+.strip{display:flex;gap:2px;height:12px;margin-top:14px;border-radius:4px;overflow:hidden}
+.strip i{background:var(--work)}.strip .rest{background:var(--rest)}.strip .warm{background:var(--warm)}.strip .cool{background:var(--cool)}
+.group{gap:8px;padding:10px 0 14px}.group h2{flex:1;font-size:22px;overflow-wrap:anywhere}.group button{min-height:44px;padding:0 14px;font-size:15px}
+section+section{margin-top:28px}
+.model{display:block;width:100%}.open:disabled{opacity:1}
+summary{padding:16px 0;border-top:1px solid var(--soft);font-weight:600;cursor:pointer}
+label.in{border-top:1px solid var(--soft);padding-top:16px;margin-bottom:0}label.paste{margin:20px 0 10px}
+.empty{padding:40px 0;color:var(--mute)}
+.bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--soft);padding:12px 20px calc(12px + var(--bot))}
+.bar>div{max-width:520px;margin:auto;display:flex;gap:10px}
+.bar button{flex:1;min-height:56px}
+/* réglages */
+label.name{display:block;font-weight:600;margin-bottom:28px}
+label.name input{display:block;width:100%;margin-top:8px;height:56px;border:0;border-radius:14px;background:var(--soft);padding:0 16px;font-size:20px}
+.field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 0;border-top:1px solid var(--soft)}
+.field>b{flex:1;font-weight:600}
+.field>b::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:9px;background:var(--c,transparent)}
+.field.plain>b::before{display:none}
+.val{display:flex;align-items:center;justify-content:center;width:100px;font-size:34px}
+.val input{width:44px;border:0;border-radius:8px;background:none;text-align:center;padding:4px 0;font:inherit}
+.val input:focus{background:var(--soft)}
+.total{margin:20px 0;color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:10px}
+.tools button{flex:1 1 auto}
+.switch{width:58px;height:34px;appearance:none;-webkit-appearance:none;background:var(--mute);border-radius:17px;position:relative;margin:7px 0;cursor:pointer}
+.switch::after{content:"";position:absolute;width:26px;height:26px;border-radius:50%;background:#fff;top:4px;left:4px;transition:left .15s}
+.switch:checked{background:var(--work)}.switch:checked::after{left:28px}
+/* lecture */
+#play{position:fixed;inset:0;color:#15171a;background:var(--pale);display:flex;flex-direction:column;padding:calc(16px + var(--top)) 20px calc(24px + var(--bot));overflow:hidden;text-align:center;user-select:none;-webkit-user-select:none}
+#play :focus-visible{outline-color:#15171a}
+#play.work{--full:var(--work);--pale:#ffc2ad}
+#play.rest{--full:var(--rest);--pale:#cdeff7}
+#play.prep{--full:var(--prep);--pale:#fff0b8}
+#play.warm{--full:var(--warm);--pale:#d8f3ca}
+#play.cool{--full:var(--cool);--pale:#ebe1ff}
+#play.done{--full:#fff;--pale:#fff}
+#level{position:absolute;inset:0;background:var(--full);transform-origin:bottom}
+#play>:not(#level){position:relative}
+#play button{background:#15171a;color:#fff}
+#play .top{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-variant-numeric:tabular-nums}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+#phase{font-size:clamp(30px,8vmin,52px)}
+#time{font-size:min(47vw,42vh,340px);line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
+#time.long{font-size:min(35vw,42vh,300px)}
+#exo{font-size:clamp(26px,7vmin,42px);overflow-wrap:anywhere}
+#next{min-height:3em;margin:12px 0 0;font-size:18px}
+.ctl{display:flex;justify-content:center;align-items:center;gap:22px}
+.ctl button{width:64px;height:64px;border-radius:50%}
+.ctl #pp{width:92px;height:92px}
+.ctl #pp svg{width:40px;height:40px}
+#toast{position:fixed;inset:auto 20px calc(96px + var(--bot));max-width:480px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 18px;display:flex;align-items:center;justify-content:space-between}
+#toast button{background:none;text-decoration:underline}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(orientation:landscape) and (max-height:500px){#next{min-height:0;margin-top:4px}.ctl #pp{width:64px;height:64px}.ctl button{height:56px;width:56px}#time,#time.long{font-size:44vh}}
+@media(max-width:350px){.field{gap:4px}.field>b{font-size:15px}.field>b::before{display:none}.val{width:88px;font-size:30px}.val input{width:38px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="view" id="home">
+  <header><h1>Minuteur</h1><button class="ic" id="toSettings" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button></header>
+  <div id="list"></div>
+  <div class="bar"><div><button class="main" id="add">Ajouter un minuteur</button></div></div>
+</main>
+
+<main class="view" id="new" hidden>
+  <header><h1>Choisis un modèle</h1></header>
+  <ul id="models"></ul>
+  <label class="name paste">Tu as reçu un lien de partage ?<input id="paste" autocomplete="off" placeholder="Colle-le ici"></label>
+  <p id="perr" role="alert" hidden>Ce lien n’est pas reconnu. Copie-le en entier et réessaie.</p>
+  <button id="pok">Ouvrir le lien</button>
+  <div class="bar"><div><button id="nback">Retour</button></div></div>
+</main>
+
+<main class="view" id="import" hidden>
+  <header><h1>Minuteurs reçus</h1></header>
+  <ul id="ilist"></ul>
+  <div class="bar"><div><button id="ino">Ignorer</button><button class="main" id="iok">Ajouter</button></div></div>
+</main>
+
+<main class="view" id="edit" hidden>
+  <header><h1 id="editTitle">Modifier</h1></header>
+  <label class="name">Nom<input id="name" maxlength="40" autocomplete="off" placeholder="Pompes" enterkeyhint="done"></label>
+  <div id="fields"></div>
+  <details id="adv"><summary>Cycles, échauffement, récupération</summary><div id="more"></div></details>
+  <label class="name in">Séance<input id="folder" maxlength="40" autocomplete="off" list="folders" placeholder="Jambes, lundi…" enterkeyhint="done"></label><datalist id="folders"></datalist>
+  <p class="total" id="total"></p>
+  <div class="tools" id="tools"><button id="up">Monter</button><button id="down">Descendre</button><button id="dup">Dupliquer</button><button id="send">Partager</button><button id="del">Supprimer</button></div>
+  <div class="bar"><div><button class="main" id="ok">Terminé</button></div></div>
+</main>
+
+<main class="view" id="settings" hidden>
+  <header><h1>Réglages</h1></header>
+  <div id="sfields"></div>
+  <label class="field plain"><b>Sons</b><input class="switch" type="checkbox" id="sound"></label>
+  <label class="field plain"><b>Cloche de boxe</b><input class="switch" type="checkbox" id="bell"></label>
+  <label class="field plain"><b>Annonces vocales</b><input class="switch" type="checkbox" id="voice"></label>
+  <p class="total">La préparation se lance avant le premier exercice. La pause entre exercices sert avec « Enchaîner ».</p>
+  <button id="test">Tester le son</button>
+  <div class="bar"><div><button class="main" id="sok">Terminé</button></div></div>
+</main>
+
+<main id="play" hidden>
+  <div id="level"></div>
+  <div class="top"><button class="ic" id="quit" aria-label="Arrêter"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span id="left"></span></div>
+  <div class="mid"><div class="big" id="phase"></div><div class="big" id="time" role="timer"></div><div class="big" id="exo"></div><p id="next"></p></div>
+  <div class="ctl"><button class="ic" id="prev" aria-label="Précédent"><svg viewBox="0 0 24 24"><path class="fill" d="M19 5v14L8 12z"/><path d="M5 5v14"/></svg></button><button class="ic" id="pp"></button><button class="ic" id="skip" aria-label="Suivant"><svg viewBox="0 0 24 24"><path class="fill" d="M5 5v14l11-7z"/><path d="M19 5v14"/></svg></button></div>
+  <div class="sr" id="live" aria-live="assertive"></div>
+</main>
+<div id="toast" hidden role="status"><span id="tmsg"></span><button id="undo">Annuler</button></div>
+<script src="app.js"></script>
+</body>
+</html>
