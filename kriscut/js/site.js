@@ -16,7 +16,7 @@ function hair() {
     W = hero.clientWidth; HB = hero.clientHeight; H = tap ? $('.hero-text').offsetTop - 6 : HB; if (tap) { cv.style.height = H + 'px'; hero.style.setProperty('--zone', H + 'px'); } dpr = Math.min(devicePixelRatio || 1, 1.75);
     dpr = Math.min(dpr, 1.5); cv.width = bv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); bv.height = Math.round(HB * dpr);
     const small = W < 700; gap = tap ? 3.6 : small ? 3.3 : 4.7; base = tap ? 28 : small ? 18 : 34;
-    R = tap ? 40 : small ? 34 : 46;
+    R = tap ? 62 : small ? 34 : 46;
     // masque du logo rasé dans la masse
     const m = document.createElement('canvas'); m.width = W; m.height = H;
     const c = m.getContext('2d', { willReadFrequently: true });
@@ -82,7 +82,7 @@ function hair() {
       const l = $('.hero-logo'), u = (now - intro.t0 - 450) / 1000, y = l.offsetTop + l.offsetHeight / 2;
       if (u < 0) { put(-50, y, 80); return; }
       const x = -50 + Math.min(1, u) * (W + 110); R = 46; shave(intro.x ?? -50, y, x, y, now); intro.x = x; put(x, y, 80);
-      if (u >= 1) { R = 40; intro = null; ready = true; clip.style.opacity = 0; hint.classList.add('on'); }
+      if (u >= 1) { R = 62; intro = null; ready = true; clip.style.opacity = 0; hint.classList.add('on'); }
       return;
     }
     const bands = [[.76, 1.1, 1, 560], [.52, .76, -1, 520], [-.1, .52, 1, 900]];
@@ -121,7 +121,7 @@ function hair() {
   function tick(now) {
     raf = 0; frame++; const dt = Math.min(40, now - last || 16) / 16; last = now; let busy = false;
     if (intro) { introStep(now); busy = true; }
-    if (tap && ready && !done && shaved > total * .55) { done = true; drop = now; hero.classList.add('done'); clip.style.opacity = 0; hint.classList.remove('on'); }
+    if (tap && ready && !done && shaved > total * .5) { done = true; drop = now; hero.classList.add('done'); clip.style.opacity = 0; hint.classList.remove('on'); }
     if (drop) { finish(now); busy = true; }
     if (ptr && ptr.dirty) { shave(ptr.px, ptr.py, ptr.x, ptr.y, now); ptr.px = ptr.x; ptr.py = ptr.y; ptr.dirty = false; busy = true; }
     if (ready) for (let i = 0; i < N; i++) if (CUT[i]) { busy = true; if (now - CUT[i] > 2600 && frame % 4 === 0) { CUR[i] = Math.min(TGT[i], CUR[i] + .05 * dt); touch(i); if (CUR[i] >= TGT[i]) CUT[i] = 0; } }
