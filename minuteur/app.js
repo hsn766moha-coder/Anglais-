@@ -60,7 +60,7 @@ function renderList() {
     sec.querySelector('.sh').onclick = () => share(timers);
     sec.querySelector('.chain').onclick = () => start(timers);
     sec.querySelector('.chain').hidden = timers.length < 2;
-    timers.forEach(t => sec.querySelector('ul').append(card(t)));
+    timers.forEach(t => sec.querySelector('ul').append(swipe(card(t), t)));
     box.append(sec);
   }
   if (!data.timers.length) box.innerHTML = '<p class="empty">Aucun minuteur. Ajoute ton premier exercice.</p>';
@@ -76,6 +76,49 @@ function card(t) {
   go.setAttribute('aria-label', 'Lancer ' + t.name);
   go.onclick = () => start([t]);
   li.querySelector('.strip').innerHTML = body(t).slice(0, 40).map(s => `<i class="${s.type}" style="flex:${s.dur}"></i>`).join('');
+  return li;
+}
+
+function remove(t) {
+  const i = data.timers.indexOf(t);
+  data.timers.splice(i, 1); save();
+  return () => toast(`« ${t.name} » supprimé`, () => { data.timers.splice(i, 0, t); save(); renderList(); });
+}
+// Glisser vers la gauche supprime le minuteur (annulable)
+function swipe(li, t) {
+  const slide = document.createElement('div');
+  slide.className = 'slide';
+  slide.append(...li.childNodes);
+  li.innerHTML = '<div class="bin" aria-hidden="true">Supprimer</div>';
+  li.append(slide);
+  let id = null, x0, y0, dx = 0, drag = false, moved = false;
+  slide.onpointerdown = e => { if (id === null && !e.button) { id = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; drag = moved = false; } };
+  slide.onpointermove = e => {
+    if (e.pointerId !== id) return;
+    const x = e.clientX - x0;
+    if (!drag) {
+      if (x > -10 || Math.abs(x) < Math.abs(e.clientY - y0)) return;
+      drag = moved = true; li.classList.add('drag'); slide.setPointerCapture(id);
+    }
+    dx = Math.min(0, x);
+    slide.style.transform = `translateX(${dx}px)`;
+    li.classList.toggle('ready', -dx > li.clientWidth * .4);
+  };
+  const end = ok => e => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (!drag) return;
+    drag = false;
+    const gone = ok && -dx > li.clientWidth * .4;
+    li.classList.remove('drag');
+    slide.style.transform = gone ? 'translateX(-100%)' : '';
+    if (gone) { slide.style.pointerEvents = 'none'; const done = remove(t); setTimeout(() => { renderList(); done(); }, 180); }
+    else setTimeout(() => { if (!drag) li.classList.remove('ready'); }, 180);
+  };
+  slide.onpointerup = end(true);
+  slide.onpointercancel = end(false);
+  // Un glissement ne doit pas ouvrir ni lancer le minuteur
+  slide.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
   return li;
 }
 
@@ -229,11 +272,7 @@ $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('up').onclick = () => move(-1);
 $('down').onclick = () => move(1);
 $('dup').onclick = () => { data.timers.splice(cur + 1, 0, clone(data.timers[cur])); save(); back(); };
-$('del').onclick = () => {
-  const i = cur, [t] = data.timers.splice(i, 1);
-  save(); back();
-  toast(`« ${t.name} » supprimé`, () => { data.timers.splice(i, 0, t); save(); renderList(); });
-};
+$('del').onclick = () => { const done = remove(data.timers[cur]); back(); done(); };
 $('ok').onclick = back;
 let tt;
 function hideToast() { clearTimeout(tt); $('toast').hidden = true; }

@@ -1,5 +1,5 @@
 // Répond depuis le téléphone (marche hors ligne) et se met à jour en arrière-plan.
-const CACHE = 'minuteur-1';
+const CACHE = 'minuteur-2';
 const FILES = ['./', 'app.js', 'barlow.woff2', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
