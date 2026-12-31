@@ -3,73 +3,55 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fit = (cv, ctx) => { const d = Math.min(2, devicePixelRatio || 1), r = cv.getBoundingClientRect(); cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); ctx.dpr = d; return [r.width, r.height]; };
 
-  /* ---------- Accueil : l'éventail à peindre ---------- */
-  const cv = $('#fan'), ctx = cv.getContext('2d'), brush = $('#brush'), hint = $('#hint'), redo = $('#redo');
-  const sets = [['chocolat', 'uni'], ['blanc', 'french'], ['bordeaux', 'noeud'], ['bordeaux', 'french'], ['rouge', 'uni']];
-  const nails = sets.map(() => new Nail('amande', 'longue'));
-  const looks = nails.map((n, i) => design(n.g, ...sets[i]));
-  let vw, vh, ink = 'bordeaux', busy = false, queued = false, run = 0;
+  /* ---------- Accueil : la couleur choisie se pose sur la photo ---------- */
+  const cv = $('#vernis'), ctx = cv.getContext('2d'), brush = $('#brush'), hero = $('.hero'), ton = $('#ton');
+  const ORIGIN = [568, 570]; // position des calques de vernis dans la photo (1600 × 1954)
+  // chaque ongle : [cuticule, pointe, largeur du pinceau]
+  const strokes = [[[568, 640], [668, 584], 110], [[920, 806], [1040, 742], 120], [[1030, 950], [1240, 890], 150], [[1018, 1216], [1236, 1160], 150]];
+  const layers = {};
+  const load = k => layers[k] ??= new Promise((ok, no) => {
+    const i = new Image(); i.onload = () => ok(i); i.onerror = () => { layers[k] = null; no(); }; i.src = `img/vernis-${k}.webp`;
+  });
+  let run = 0, touched = false;
 
-  function layout() {
-    [vw, vh] = fit(cv, ctx);
-    const wide = vw > 820;
-    const L = wide ? Math.min(vh * .64, vw * .31) : Math.min(vh * .56, vw * .74), s = L / 550;
-    const px = wide ? vw * .725 : vw * .5, R = L * (wide ? .92 : .95), py = vh + R - L * (wide ? .12 : .06);
-    const step = wide ? .27 : .31;
-    nails.forEach((n, i) => { const a = (i - 2) * step; n.pos = [px + Math.sin(a) * R, py - Math.cos(a) * R, s, a]; });
-    paintFan();
+  /* La photo est cadrée en « cover » : mêmes calculs pour placer le pinceau. */
+  function place([x, y]) {
+    const r = cv.getBoundingClientRect(), s = Math.max(r.width / 1600, r.height / 1954);
+    const [ox, oy] = getComputedStyle(cv).objectPosition.split(' ').map(v => parseFloat(v) / 100);
+    brush.style.transform = `translate(${x * s + (r.width - 1600 * s) * ox}px,${y * s + (r.height - 1954 * s) * oy}px) rotate(14deg)`;
   }
-  function paintFan() { queued = false; ctx.clearRect(0, 0, vw, vh); [0, 4, 1, 3, 2].forEach(i => nails[i].draw(ctx, ...nails[i].pos)); }
-  const ask = () => { if (!queued) { queued = true; requestAnimationFrame(paintFan); } };
-  const moveBrush = (x, y) => { brush.style.transform = `translate(${x}px,${y}px)`; };
-  const setInk = k => { ink = k; brush.style.setProperty('--ink', COLORS[k].hex); $$('#inks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === k)); };
-
-  /* Trois passages de pinceau, comme en salon : le centre, puis les côtés. */
-  function coat(n, fill, ms) {
-    const H = n.g.H, lanes = [.5, .2, .8], token = run;
-    return new Promise(done => {
-      if (calm) { n.coat(fill); ask(); return done(); }
-      let t0, last = [null, null, null];
-      const tick = t => {
-        if (token !== run) return done();
-        t0 ??= t; const p = Math.min(1, (t - t0) / ms) * 3, k = Math.min(2, p | 0);
-        for (let j = 0; j <= k; j++) {
-          const e = j < k || p >= 3 ? 1 : p - j, x = lanes[j] * W, y = H * (.97 - e * .97), y0 = last[j] ?? H * .97;
-          if (last[j] !== y) { n.stroke(x, y0, x, y, W * .46, fill); last[j] = y; if (j === k) moveBrush(...n.world(x, y)); }
-        }
-        ask(); p < 3 ? requestAnimationFrame(tick) : (n.coat(fill), ask(), done());
-      };
-      requestAnimationFrame(tick);
-    });
-  }
-  async function intro() {
-    const me = ++run; busy = true; nails.forEach(n => n.clear()); ask(); redo.hidden = true;
-    brush.classList.add('on');
-    for (let i = 0; i < nails.length; i++) { if (me !== run) return; brush.style.setProperty('--ink', COLORS[sets[i][0]].hex); await coat(nails[i], looks[i], 520); }
+  async function pick(k) {
+    const me = ++run;
+    hero.dataset.c = k; ton.textContent = COLORS[k].nom[0].toUpperCase() + COLORS[k].nom.slice(1);
+    $$('#inks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === k));
+    let img; try { img = await load(k); } catch { return; }
     if (me !== run) return;
-    busy = false; brush.classList.remove('on'); setInk(ink); hint.classList.add('on');
+    const full = () => { ctx.clearRect(0, 0, 1600, 1954); ctx.drawImage(img, ...ORIGIN); };
+    if (calm) return full();
+    const ink = document.createElement('canvas'); ink.width = 1600; ink.height = 1954; ink.getContext('2d').drawImage(img, ...ORIGIN);
+    ctx.strokeStyle = ctx.createPattern(ink, 'no-repeat'); ctx.lineCap = 'round';
+    brush.style.setProperty('--ink', COLORS[k].hex); brush.classList.add('on');
+    const each = 210; let t0, done = 0;
+    const tick = t => {
+      if (me !== run) return;
+      t0 ??= t; const p = (t - t0) / each;
+      for (let i = done; i < 4 && i <= p; i++) {
+        const [a, b, w] = strokes[i], e = Math.min(1, p - i), at = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e];
+        ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(at[0] + .01, at[1]); ctx.stroke(); place(at);
+        if (e === 1) done = i + 1;
+      }
+      if (done < 4) return requestAnimationFrame(tick);
+      full(); brush.classList.remove('on');
+    };
+    requestAnimationFrame(tick);
   }
-  const top = (x, y) => [2, 3, 1, 4, 0].map(i => nails[i]).find(n => { const [a, b] = n.local(x, y); return a > 0 && a < W && b > 0 && b < n.g.H; });
-  let prev = null;
-  const at = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  cv.addEventListener('pointermove', e => {
-    const [x, y] = at(e); if (busy) return;
-    brush.classList.add('on'); moveBrush(x, y);
-    const n = top(x, y);
-    if (n) { const b = n.local(x, y), a = prev && prev.n === n ? prev.p : b; n.stroke(...a, ...b, W * .4, COLORS[ink].hex); prev = { n, p: b }; hint.classList.remove('on'); redo.hidden = false; ask(); } else prev = null;
-  });
-  cv.addEventListener('pointerleave', () => { prev = null; if (!busy) brush.classList.remove('on'); });
-  cv.addEventListener('pointercancel', () => { prev = null; if (!busy) brush.classList.remove('on'); });
-  cv.addEventListener('click', async e => {
-    const n = top(...at(e)); if (!n || busy) return;
-    busy = true; brush.classList.add('on'); hint.classList.remove('on'); redo.hidden = false;
-    await coat(n, COLORS[ink].hex, 480); busy = false; brush.classList.remove('on');
-  });
-  $$('#inks button').forEach(b => b.onclick = () => setInk(b.dataset.c));
-  redo.onclick = intro;
-  setInk(ink); layout();
-  let lw = innerWidth; addEventListener('resize', () => { if (innerWidth !== lw || innerWidth > 820) { lw = innerWidth; layout(); drawHand(); drip(); } });
-  calm ? intro() : setTimeout(intro, 350);
+  $$('#inks button').forEach(b => b.addEventListener('click', () => {
+    touched = true; pick(b.dataset.c); form.elements.couleur.value = b.dataset.c; update();
+  }));
+  Object.keys(COLORS).forEach(k => load(k).catch(() => {}));
+  // Une première couche à l'ouverture montre que la couleur se change.
+  setTimeout(() => { if (!touched) { pick('bordeaux'); ton.textContent = 'Touchez une couleur'; } }, 900);
+  let lw = innerWidth; addEventListener('resize', () => { if (innerWidth !== lw) { lw = innerWidth; drawHand(); drip(); } });
 
   /* ---------- Composer sa pose ---------- */
   const hand = $('#hand'), hx = hand.getContext('2d'), form = $('#form');

@@ -27,7 +27,7 @@ html=f'''<!doctype html>
 <meta property="og:url" content="https://sarra-onglerie.netlify.app/">
 <meta property="og:image" content="https://sarra-onglerie.netlify.app/img/partage.jpg">
 <link rel="canonical" href="https://sarra-onglerie.netlify.app/">
-<meta name="theme-color" content="#c3c3c3">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preload" href="fonts/rufina.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -36,16 +36,16 @@ html=f'''<!doctype html>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="logo">{inner}</g></defs></svg>
 <a class="skip" href="#contenu">Aller au contenu</a>
-<header class="hero" id="haut">
-  <div class="bar"><a href="#haut" class="logo" aria-label="Sarra Onglerie">{use("mark")}</a>
-  <nav aria-label="Navigation principale"><a href="#realisations">Réalisations</a><a href="#reserver">Réserver</a><a class="btn" href="#pose">Composer ma pose</a></nav></div>
-  <canvas id="fan" role="img" aria-label="Cinq ongles en éventail que l’on peut peindre"></canvas>
-  <div class="intro"><h1>Vos ongles, peints à la main à Dijon.</h1>
-  <p>Sarra pose, colore et dessine : french, nœuds, pois, liserés dorés.</p></div>
-  <div class="tools"><p id="hint">À vous de peindre.</p><div id="inks" role="group" aria-label="Couleur du vernis">{inks}</div><button id="redo" class="link" type="button" hidden>Recommencer</button></div>
-  <svg id="brush" viewBox="0 0 120 330" aria-hidden="true"><path class="tip" d="M42 262h36l5 38c1 16-10 28-23 28s-24-12-23-28z"/><path d="M53 206h14l9 58H44z" fill="#e9e9e9"/><path d="M50 262h20" stroke="#fff" stroke-width="3"/><path d="M40 10q20-14 40 0l6 190q-26 14-52 0z" fill="#0b0b0b"/><path d="M48 18l-3 176" stroke="#fff" stroke-opacity=".4" stroke-width="5" stroke-linecap="round"/></svg>
-</header>
+<header class="bar"><a href="#haut" class="logo" aria-label="Sarra Onglerie">{use("mark")}</a>
+  <nav aria-label="Navigation principale"><a href="#realisations">Réalisations</a><a href="#reserver">Réserver</a><a class="btn" href="#pose">Composer ma pose</a></nav></header>
 <main id="contenu">
+<section class="hero" id="haut">
+  <div class="photo"><img src="img/satin.webp" srcset="img/satin-960.webp 960w, img/satin.webp 1600w" sizes="(max-width:820px) 100vw, 60vw" width="1600" height="1954" alt="Main manucurée sur un satin doré" fetchpriority="high"><canvas id="vernis" width="1600" height="1954" aria-hidden="true"></canvas>
+  <svg id="brush" viewBox="0 0 120 330" aria-hidden="true"><path class="tip" d="M42 262h36l5 38c1 16-10 28-23 28s-24-12-23-28z"/><path d="M53 206h14l9 58H44z" fill="#e9e9e9"/><path d="M50 262h20" stroke="#fff" stroke-width="3"/><path d="M40 10q20-14 40 0l6 190q-26 14-52 0z" fill="#0b0b0b"/><path d="M48 18l-3 176" stroke="#fff" stroke-opacity=".4" stroke-width="5" stroke-linecap="round"/></svg></div>
+  <div class="intro"><h1>Vos ongles, peints à la main à Dijon.</h1>
+  <p class="lead">Sarra pose, colore et dessine : french, nœuds, pois, liserés dorés.</p>
+  <div class="tools"><div id="inks" role="group" aria-label="Couleur du vernis">{inks}</div><p id="ton" aria-live="polite">Touchez une couleur</p></div></div>
+</section>
 <section class="work" id="realisations">
   <div class="head"><h2>Sorties de sa table.</h2><p>Neuf poses faites par Sarra. Touchez celle qui vous plaît pour partir de ce modèle.</p></div>
   <ul class="poses">{poses}</ul>
