@@ -14,9 +14,7 @@ const trait = (() => {
     a.sort((p, q) => p[0] + p[2] + (p[1] + p[3]) * .5 - q[0] - q[2] - (q[1] + q[3]) * .5); S[k] = a;
   }
   const c0 = v => Math.max(0, Math.min(1, v)), ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  const PH = { accueil: ['miroirs', 'taper', 'tondeuse', 'texture', 'salon'], coupes: ['texture', 'tondeuse'], formation: ['tondeuse', 'gestes', 'taper'], salon: ['miroirs', 'salon', 'deco'] }, IM = {};
-  const pic = n => { if (!IM[n]) { IM[n] = new Image(); IM[n].onload = () => wake(); IM[n].src = 'img/' + n + '.webp'; } return IM[n]; };
-  let key = 'accueil', slide = 0, tSlide = 0, old = 0, onScreen = true;
+  let onScreen = true;
   new IntersectionObserver(e => { onScreen = e[0].isIntersecting; if (onScreen) wake(); }).observe(cv);
   let size = 0, dpr = 1, from = null, to = S.accueil, cur = to.map(s => s.slice()), t0 = 0, mode = 'draw', rx = 0, ry = 0, tx = 0, ty = 0, raf = 0;
   const DUR = 1500;
@@ -30,16 +28,8 @@ const trait = (() => {
     const ax = rx + idle2, ay = ry + idle, cx = Math.cos(ax), sx = Math.sin(ax), cy = Math.cos(ay), sy = Math.sin(ay);
     const P = (x, y) => { x -= 400; y -= 400; const d = Math.hypot(x, y) / 420, z = 150 * (1 - d * d); const X = x * cy + z * sy, Z = z * cy - x * sy, Y = y * cx - Z * sx, q = 1400 / (1400 - (Z * cx + y * sx)); return [(X * q * .96 + 400) * k, (Y * q * .96 + 400) * k]; };
     ctx.clearRect(0, 0, cv.width, cv.height);
-    const fill = draw ? c0((p - .55) / .45) : c0((p - .68) / .32);
-    if (fill > 0) {
-      if (!calm && now - tSlide > 3200 && p === 1) { old = slide; slide = (slide + 1) % PH[key].length; tSlide = now; }
-      ctx.save(); ctx.beginPath(); for (const o of window.PLEINS[key]) { for (let i = 0; i < o.length; i += 2) { const q = P(o[i], o[i + 1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.closePath(); } ctx.clip(key === 'coupes' ? 'evenodd' : 'evenodd');
-      const put = (n, al, z) => { const im = pic(n); if (!im.naturalWidth || al <= 0) return; const W = cv.width, r = Math.max(W / im.naturalWidth, W / im.naturalHeight) * z, w = im.naturalWidth * r, h = im.naturalHeight * r; ctx.globalAlpha = al; ctx.drawImage(im, (W - w) / 2 - ay * W * .16, (W - h) / 2 + ax * W * .16, w, h); };
-      const mix = calm ? 1 : c0((now - tSlide) / 1100), zoom = 1.16 + (calm ? 0 : Math.min(1, (now - tSlide) / 4300) * .1);
-      if (mix < 1 && old !== slide) put(PH[key][old], fill, 1.26); put(PH[key][slide], fill * (old !== slide ? mix : 1), zoom); ctx.restore();
-    }
-    const g = ctx.createLinearGradient(0, 0, cv.width, cv.height), sh = .5 + ry * 1.1 + rx * .5, c = v => Math.max(0, Math.min(1, v));
-    g.addColorStop(0, '#85581a'); g.addColorStop(c(sh - .28), '#a8772c'); g.addColorStop(c(sh), '#e3bd6c'); g.addColorStop(c(sh + .28), '#a06e25'); g.addColorStop(1, '#7c5118');
+    const g = ctx.createLinearGradient(0, 0, cv.width, cv.height), sh = calm ? .5 : .5 + ry * 1.1 + rx * .5 + Math.sin(now / 1500) * .42, c = v => Math.max(0, Math.min(1, v));
+    g.addColorStop(0, '#85581a'); g.addColorStop(c(sh - .28), '#a8772c'); g.addColorStop(c(sh), '#f0cf86'); g.addColorStop(c(sh + .28), '#a06e25'); g.addColorStop(1, '#7c5118');
     ctx.strokeStyle = g; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.6 * dpr, 4.6 * k); ctx.beginPath();
     for (let i = 0; i < N; i++) {
       const u = i / N, b = to[i]; let s, e = 1;
@@ -53,7 +43,7 @@ const trait = (() => {
   addEventListener('pointermove', e => { if (calm || e.pointerType === 'touch') return; ty = (e.clientX / innerWidth - .5) * .75; tx = (e.clientY / innerHeight - .5) * -.45; wake(); }, { passive: true });
   addEventListener('scroll', () => { if (calm || matchMedia('(hover:hover)').matches || scrollY > innerHeight) return; ty = scrollY / innerHeight * .9; tx = scrollY / innerHeight * .25; wake(); }, { passive: true });
   new ResizeObserver(fit).observe(cv);
-  return { go(k, first) { key = k; slide = old = 0; tSlide = performance.now() + 1500; PH[k].forEach(pic); const prev = cur.map(s => s.slice()); to = S[k]; if (first || calm) { mode = 'draw'; t0 = calm ? -1e6 : performance.now() + 150; } else { from = prev; mode = 'morph'; t0 = performance.now(); } wake(); } };
+  return { go(k, first) { const prev = cur.map(s => s.slice()); to = S[k]; if (first || calm) { mode = 'draw'; t0 = calm ? -1e6 : performance.now() + 150; } else { from = prev; mode = 'morph'; t0 = performance.now(); } wake(); } };
 })();
 
 /* ---------- Onglets ---------- */
