@@ -4,7 +4,7 @@ const TEL = '+33607774841', INSTA = 'https://www.instagram.com/dnv.glow/';
 
 /* ---------- Miroir : le monogramme se dessine, puis laisse place aux photos ---------- */
 const M = $('#mirror'), ims = $$('.mir img', M), tabs = $$('#looks button'); let cur = -1, timer, hands = false;
-function look(i) { if (i === cur) return; cur = i; ims.forEach((im, j) => { if (j === i) { im.style.zIndex = ++look.z; if (!calm) im.animate([{ clipPath: 'circle(0% at 50% 62%)', scale: 1.25 }, { clipPath: 'circle(75% at 50% 50%)', scale: 1 }], { duration: 1300, easing: 'cubic-bezier(.3,.7,.1,1)' }); im.classList.add('on'); } }); tabs.forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+function look(i) { if (i === cur) return; cur = i; ims.forEach((im, j) => { if (j === i) { im.style.zIndex = ++look.z; if (!calm) im.animate([{ transform: 'scale(.04)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'none', opacity: 1 }], { duration: 1200, easing: 'cubic-bezier(.3,.7,.1,1)' }); im.classList.add('on'); } }); tabs.forEach((b, j) => b.setAttribute('aria-pressed', j === i));
   if (!calm) $('.halo', M).animate([{ opacity: 1, scale: 1 }, { opacity: .55, scale: 1.05, offset: .3 }, { opacity: 1, scale: 1 }], 1200); }
 look.z = 1; tabs.forEach((b, i) => b.onclick = () => { hands = true; clearInterval(timer); look(i); });
 M.classList.add('draw'); setTimeout(() => { if (cur < 0) look(0); timer = setInterval(() => { if (!hands && !document.hidden && scrollY < innerHeight) look((cur + 1) % ims.length); }, 4200); if (calm) clearInterval(timer); }, calm ? 0 : 2900);
