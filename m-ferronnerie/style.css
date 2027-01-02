@@ -183,3 +183,7 @@ input[type=range]{display:block;width:100%;height:36px;accent-color:var(--fer);c
  .js .f,.js .h{stroke-dashoffset:0}.js .plein,.js .mono{opacity:1}.h{display:none}.legende{display:none}
  .perg-scene{overflow-x:auto}
 }
+
+/* mentions légales */
+.legal header{padding:12px var(--m)}.legal main{max-width:46rem;padding:clamp(40px,7vw,90px) var(--m) 90px}
+.legal h1{font-size:clamp(2.8rem,6vw,4.6rem)}.legal h2{font-size:1.7rem;margin:2.2rem 0 .4rem}.legal .btn{margin-top:2.4rem}
